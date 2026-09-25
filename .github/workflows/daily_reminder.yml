@@ -1,35 +1,145 @@
+# [DEPRECATED] 此工作流已被 Cloudflare Worker cron 替代，保留仅供手动触发调试
 name: Daily Task Reminder
-
-on:
-  schedule:
-    - cron: '55 21 * * *'  # UTC 21:55 = 北京时间 5:55 (提前2小时获取早上数据)
-    - cron: '55 12 * * *'  # UTC 12:55 = 北京时间 20:55 (提前1小时获取晚上数据)
-  workflow_dispatch:      # 允许手动触发
-
+'on':
+  # schedule:  # 已禁用 - 避免与 Cloudflare cron 重复推送
+  # - cron: 0 1 * * *
+  # - cron: 0 13 * * *
+  workflow_dispatch:
+    inputs:
+      task_type:
+        description: 任务类型
+        required: true
+        default: daily_todo
+        type: choice
+        options:
+        - daily_todo
+        - daily_done
+      action_type:
+        description: 操作类型
+        required: true
+        default: combined
+        type: choice
+        options:
+        - send
+        - combined
+      force_send:
+        description: 强制发送（忽略时间检查）
+        required: false
+        default: 'false'
+        type: choice
+        options:
+        - 'true'
+        - 'false'
+      custom_send_time:
+        description: 自定义发送时间（格式：HH:MM，如 08:00）
+        required: false
+        default: ''
+        type: string
+      debug_mode:
+        description: 调试模式（显示更多日志）
+        required: false
+        default: 'false'
+        type: choice
+        options:
+        - 'true'
+        - 'false'
 jobs:
   send-reminder:
     runs-on: ubuntu-latest
-    
     steps:
-    - uses: actions/checkout@v2
-    
+    - uses: actions/checkout@v4
     - name: Set up Python
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v5
       with:
         python-version: '3.9'
-    
     - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-    
+      run: 'python -m pip install --upgrade pip
+
+        pip install -r legacy/requirements.txt'
+    - name: Determine action type
+      id: action-type
+      run: "# 获取当前 UTC 时间\nhour_utc=$(date -u +%H)\nminute_utc=$(date -u +%M)\n\n\
+        echo \"当前 UTC 时间: ${hour_utc}:${minute_utc}\"\n\n# 默认使用 combined 操作类型（合并准备和发送）\n\
+        action_type=\"combined\"\n\n# 判断是手动触发还是定时触发\nif [ \"${{ github.event_name\
+        \ }}\" == \"workflow_dispatch\" ]; then\n  echo \"手动触发工作流\"\n  \n  # 使用用户输入的参数\n\
+        \  task_type=\"${{ github.event.inputs.task_type }}\"\n  action_type=\"${{\
+        \ github.event.inputs.action_type }}\"\n  \n  # 检查是否有自定义发送时间\n  custom_time=\"\
+        ${{ github.event.inputs.custom_send_time }}\"\n  \n  # 根据任务类型设置发送时间\n  if\
+        \ [ -n \"$custom_time\" ]; then\n    # 使用自定义时间\n    send_time=\"$custom_time\"\
+        \n    echo \"使用自定义发送时间: $send_time\"\n  elif [ \"$task_type\" == \"daily_todo\"\
+        \ ]; then\n    send_time=\"09:00\"\n  elif [ \"$task_type\" == \"daily_done\"\
+        \ ]; then\n    send_time=\"21:00\"\n  else\n    send_time=\"08:00\"\n  fi\n\
+        \  \n  # 设置表情\n  if [ \"$task_type\" == \"daily_todo\" ]; then\n    emoji=\"\
+        \U0001F4CB\"\n  else\n    emoji=\"✅\"\n  fi\n  \n  echo \"task_type=${task_type}\"\
+        \ >> $GITHUB_OUTPUT\n  echo \"action_type=${action_type}\" >> $GITHUB_OUTPUT\n\
+        \  echo \"send_time=${send_time}\" >> $GITHUB_OUTPUT\n  echo \"emoji=${emoji}\"\
+        \ >> $GITHUB_OUTPUT\n  \n  exit 0\nfi\n\n# 定时触发的情况，根据当前时间判断任务类型\n# UTC 01:00-01:10\
+        \ (北京时间约 09:00)\nif ([ \"$hour_utc\" == \"1\" ] && [ \"$minute_utc\" -ge \"\
+        0\" ]) || ([ \"$hour_utc\" == \"1\" ] && [ \"$minute_utc\" -lt \"10\" ]);\
+        \ then\n  echo \"task_type=daily_todo\" >> $GITHUB_OUTPUT\n  echo \"action_type=${action_type}\"\
+        \ >> $GITHUB_OUTPUT\n  echo \"send_time=09:00\" >> $GITHUB_OUTPUT\n  echo\
+        \ \"emoji=\U0001F4CB\" >> $GITHUB_OUTPUT\n  echo \"发送 09:00 的daily_todo任务\"\
+        \n  exit 0\nfi\n\n# UTC 13:00-13:10 (北京时间约 21:00)\nif ([ \"$hour_utc\" ==\
+        \ \"13\" ] && [ \"$minute_utc\" -ge \"0\" ]) || ([ \"$hour_utc\" == \"13\"\
+        \ ] && [ \"$minute_utc\" -lt \"10\" ]); then\n  echo \"task_type=daily_done\"\
+        \ >> $GITHUB_OUTPUT\n  echo \"action_type=${action_type}\" >> $GITHUB_OUTPUT\n\
+        \  echo \"send_time=21:00\" >> $GITHUB_OUTPUT\n  echo \"emoji=✅\" >> $GITHUB_OUTPUT\n\
+        \  echo \"发送 21:00 的daily_done任务\"\n  exit 0\nfi\n\n# 如果不是预期的执行时间，返回未知状态\n\
+        echo \"task_type=unknown\" >> $GITHUB_OUTPUT\necho \"action_type=unknown\"\
+        \ >> $GITHUB_OUTPUT\necho \"send_time=unknown\" >> $GITHUB_OUTPUT\necho \"\
+        emoji=❓\" >> $GITHUB_OUTPUT\necho \"无效的执行时间: ${hour_utc}:${minute_utc}\""
     - name: Run reminder script
+      id: reminder
       env:
         NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
         DATABASE_ID: ${{ secrets.DATABASE_ID }}
         PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
-        REMINDER_TYPE: ${{ github.event.schedule == '55 12 * * *' && 'evening' || 'morning' }}
-        SEND_TIME: ${{ github.event.schedule == '55 12 * * *' && '22:00' || '08:00' }}
-      run: |
-        echo "PUSHPLUS_TOKEN=${PUSHPLUS_TOKEN:0:8}***"
-        python src/main.py
+        WXPUSHER_TOKEN: ${{ secrets.WXPUSHER_TOKEN }}
+        WXPUSHER_UID: ${{ secrets.WXPUSHER_UID }}
+        EMAIL_ENABLED: ${{ secrets.EMAIL_ENABLED }}
+        EMAIL_SMTP_SERVER: ${{ secrets.EMAIL_SMTP_SERVER }}
+        EMAIL_SMTP_PORT: ${{ secrets.EMAIL_SMTP_PORT }}
+        EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+        EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+        EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
+        REMINDER_TYPE: ${{ steps.action-type.outputs.task_type }}
+        ACTION_TYPE: ${{ steps.action-type.outputs.action_type }}
+        SEND_TIME: ${{ steps.action-type.outputs.send_time }}
+        FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_send
+          == 'true' }}
+        DEBUG_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.debug_mode
+          == 'true' }}
+      run: "echo \"=== 环境变量检查 ===\"\necho \"Python 版本:\"\npython --version\necho \"\
+        当前时间 (UTC):\"\ndate -u\necho \"当前时间 (北京):\"\nTZ='Asia/Shanghai' date\necho\
+        \ \"REMINDER_TYPE: $REMINDER_TYPE\"\necho \"ACTION_TYPE: $ACTION_TYPE\"\n\
+        echo \"SEND_TIME: $SEND_TIME\"\necho \"PUSHPLUS_TOKEN 长度: ${#PUSHPLUS_TOKEN}\"\
+        \necho \"PUSHPLUS_TOKEN 前8位: ${PUSHPLUS_TOKEN:0:8}***\"\necho \"FORCE_SEND:\
+        \ $FORCE_SEND\"\necho \"DEBUG_MODE: $DEBUG_MODE\"\n\n# 如果是调试模式，显示更多信息\nif\
+        \ [ \"$DEBUG_MODE\" == \"true\" ]; then\n  echo \"=== 调试信息 ===\"\n  echo \"\
+        工作目录: $(pwd)\"\n  echo \"目录内容:\"\n  ls -la\n  echo \"数据目录内容:\"\n  ls -la ./data\
+        \ || echo \"数据目录不存在\"\n  echo \"Python 环境:\"\n  pip list\n  echo \"=== 调试信息结束\
+        \ ===\"\nfi\n\necho \"=== 开始执行脚本 ===\"\n\n# 创建数据目录\nmkdir -p ./data\n\npython\
+        \ -u legacy/src/main.py\necho \"=== 脚本执行完成 ===\""
+    - name: Get current time
+      id: current-time
+      run: echo "time=$(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M:%S')" >> $GITHUB_OUTPUT
+    - name: Create execution record
+      uses: peter-evans/commit-comment@v3
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+        body: '${{ steps.action-type.outputs.emoji }} ${{ steps.action-type.outputs.task_type
+          == ''daily_todo'' && ''今日待办任务'' || ''今日已完成任务'' }}${{ steps.action-type.outputs.action_type
+          == ''prepare'' && ''准备'' || ''发送'' }}
+
+
+          执行时间: ${{ steps.action-type.outputs.send_time }}
+
+          任务类型: ${{ steps.action-type.outputs.task_type }}
+
+          操作类型: ${{ steps.action-type.outputs.action_type }}
+
+          ${{ steps.action-type.outputs.action_type == ''prepare'' && format(''任务数量:
+          {0}'', steps.reminder.outputs.task_count) || '''' }}
+
+
+          运行时间: ${{ steps.current-time.outputs.time }}'

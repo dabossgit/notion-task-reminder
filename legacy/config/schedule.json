@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "type": "daily_todo",
+    "time": "09:00",
+    "enabled": true,
+    "customMessage": "早上好！今天的任务已为您准备好 💪"
+  },
+  {
+    "id": "2",
+    "type": "daily_done",
+    "time": "21:00",
+    "enabled": true,
+    "customMessage": "晚上好！今天辛苦了，看看完成了多少任务 ✨"
+  }
+]

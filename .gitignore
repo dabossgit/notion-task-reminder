@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Project specific
+data/
+*.log
+
+# Test outputs
+test_output_*.html
+test_output_*.md
+tests/*_output*.md
+tests/*_output*.html
+tests/test_output_*
+
+# Temporary files
+*_temp.sh
+*_fix.py
+update_*.sh
+*_ANALYSIS.md
+*_PLAN.md
+
+# Environment files
+.env.test
+.env.local
+.env.*.local
+# Backup files with secrets
+.env.backup
+.env.*.backup
+*.backup
+
+# Cloudflare Workers
+.dev.vars
+.wrangler/
+worker/node_modules/
+worker/.wrangler/
+
+# Frontend
+frontend/node_modules/
+frontend/.wrangler/
+frontend/dist/
